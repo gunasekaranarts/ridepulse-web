@@ -1,14 +1,23 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>RidePulse live ride</title>
-<style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:auto;padding:1rem;line-height:1.5}iframe{width:100%;height:70vh;border:0}</style></head>
-<body><h1>RidePulse live ride</h1>
-<p id="status">Loading…</p><p><a id="open" hidden>Open in Google Maps</a></p><iframe id="map" title="Rider position" hidden></iframe>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b1320">
+<title>Live ride · RidePulse</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css"></head>
+<body><header><div class="wrap"><div class="brand"><img src="icon.svg" alt="">RidePulse</div><h1>Live ride</h1></div><div class="road"></div></header>
+<main class="wrap">
+<p class="status" id="status" role="status"><span class="dot"></span><span id="text">Loading…</span></p>
+<iframe id="map" title="Rider position" hidden></iframe>
+<a class="button" id="open" hidden>Open in Google Maps</a>
 <script src="config.js"></script>
 <script>
 const t = new URLSearchParams(location.search).get("t");
 const el = id => document.getElementById(id);
 let shown = "";
 async function load() {
+  const state = (name, text) => { el("status").className = "status " + name; el("text").textContent = text; };
   try {
     const res = await fetch(SUPABASE_URL + "/rest/v1/rpc/get_live_location", {
       method: "POST",
@@ -18,14 +27,15 @@ async function load() {
     if (!res.ok) throw new Error();
     const [p] = await res.json();
     el("map").hidden = el("open").hidden = !p;
-    if (!p) { el("status").textContent = "This ride has ended or the link has expired."; return; }
-    el("status").textContent = "Last updated " + Math.max(0, Math.round((Date.now() - new Date(p.updated_at)) / 1000)) + " seconds ago";
+    if (!p) { state("", "This ride has ended or the link has expired."); return; }
+    const age = Math.max(0, Math.round((Date.now() - new Date(p.updated_at)) / 1000));
+    state(age < 60 ? "live" : "error", "Last updated " + age + " seconds ago");
     el("open").href = `https://maps.google.com/?q=${p.lat},${p.lng}`;
     const url = `https://www.openstreetmap.org/export/embed.html?bbox=${p.lng - .006},${p.lat - .004},${p.lng + .006},${p.lat + .004}&marker=${p.lat},${p.lng}`;
     if (url !== shown) el("map").src = shown = url;
-  } catch { el("status").textContent = "Could not load the position. Retrying…"; }
+  } catch { state("error", "Could not load the position. Retrying…"); }
 }
 load();
 setInterval(load, 15000);
 </script>
-</body></html>
+</main></body></html>
